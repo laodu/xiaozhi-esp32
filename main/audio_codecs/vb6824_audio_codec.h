@@ -36,6 +36,9 @@ public:
 #endif
     virtual void EnableInput(bool enable) override; 
     virtual void EnableOutput(bool enable) override; 
+    bool HasBuiltInWakeWord() const override { return true; }
+    inline int input_sample_rate() const override { return 16000; }
+    inline int output_sample_rate() const override { return 16000; }
     int OtaStart(uint8_t mode=0);
     bool InOtaMode(bool reShowIfInOta);
     enum{

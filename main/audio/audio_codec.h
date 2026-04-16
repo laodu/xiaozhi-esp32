@@ -30,14 +30,15 @@ public:
 
     inline bool duplex() const { return duplex_; }
     inline bool input_reference() const { return input_reference_; }
-    inline int input_sample_rate() const { return input_sample_rate_; }
-    inline int output_sample_rate() const { return output_sample_rate_; }
+    virtual int input_sample_rate() const { return input_sample_rate_; }
+    virtual int output_sample_rate() const { return output_sample_rate_; }
     inline int input_channels() const { return input_channels_; }
     inline int output_channels() const { return output_channels_; }
     inline int output_volume() const { return output_volume_; }
     inline float input_gain() const { return input_gain_; }
     inline bool input_enabled() const { return input_enabled_; }
     inline bool output_enabled() const { return output_enabled_; }
+    virtual bool HasBuiltInWakeWord() const { return false; }
 
 protected:
     i2s_chan_handle_t tx_handle_ = nullptr;

@@ -24,9 +24,8 @@
 
 #if CONFIG_USE_AUDIO_PROCESSOR
 #include "processors/afe_audio_processor.h"
-#else
-#include "processors/no_audio_processor.h"
 #endif
+#include "processors/no_audio_processor.h"
 
 #if CONFIG_IDF_TARGET_ESP32S3 || CONFIG_IDF_TARGET_ESP32P4
 #include "wake_words/afe_wake_word.h"
@@ -92,11 +91,15 @@ void AudioService::Initialize(AudioCodec* codec) {
         }
     }
 
+    if (codec_->HasBuiltInWakeWord()) {
+        audio_processor_ = std::make_unique<NoAudioProcessor>();
+    } else {
 #if CONFIG_USE_AUDIO_PROCESSOR
-    audio_processor_ = std::make_unique<AfeAudioProcessor>();
+        audio_processor_ = std::make_unique<AfeAudioProcessor>();
 #else
-    audio_processor_ = std::make_unique<NoAudioProcessor>();
+        audio_processor_ = std::make_unique<NoAudioProcessor>();
 #endif
+    }
 
     audio_processor_->OnOutput([this](std::vector<int16_t>&& data) {
         PushTaskToEncodeQueue(kAudioTaskTypeEncodeToSendQueue, std::move(data));
@@ -270,7 +273,7 @@ void AudioService::AudioInputTask() {
             int samples = 160; // 10ms
             std::vector<int16_t> data;
             if (ReadAudioData(data, 16000, samples)) {
-                if (bits & AS_EVENT_WAKE_WORD_RUNNING) {
+                if ((bits & AS_EVENT_WAKE_WORD_RUNNING) && wake_word_ != nullptr) {
                     wake_word_->Feed(data);
                 }
                 if (bits & AS_EVENT_AUDIO_PROCESSOR_RUNNING) {
@@ -535,10 +538,17 @@ void AudioService::EncodeWakeWord() {
 }
 
 const std::string& AudioService::GetLastWakeWord() const {
+    static const std::string empty_wake_word;
+    if (!wake_word_) {
+        return empty_wake_word;
+    }
     return wake_word_->GetLastDetectedWakeWord();
 }
 
 std::unique_ptr<AudioStreamPacket> AudioService::PopWakeWordPacket() {
+    if (!wake_word_) {
+        return nullptr;
+    }
     auto packet = std::make_unique<AudioStreamPacket>();
     if (wake_word_->GetWakeWordOpus(packet->payload)) {
         return packet;
@@ -548,6 +558,15 @@ std::unique_ptr<AudioStreamPacket> AudioService::PopWakeWordPacket() {
 
 void AudioService::EnableWakeWordDetection(bool enable) {
     if (!wake_word_) {
+        if (codec_ == nullptr || !codec_->HasBuiltInWakeWord()) {
+            return;
+        }
+        ESP_LOGI(TAG, "%s built-in wake word detection", enable ? "Enabling" : "Disabling");
+        if (enable) {
+            xEventGroupSetBits(event_group_, AS_EVENT_WAKE_WORD_RUNNING);
+        } else {
+            xEventGroupClearBits(event_group_, AS_EVENT_WAKE_WORD_RUNNING);
+        }
         return;
     }
 
@@ -680,6 +699,10 @@ void AudioService::ResetDecoder() {
 }
 
 void AudioService::CheckAndUpdateAudioPowerState() {
+    // For codecs with built-in wake word (e.g. VB6824), audio power is managed by the codec itself
+    if (codec_->HasBuiltInWakeWord()) {
+        return;
+    }
     auto now = std::chrono::steady_clock::now();
     auto input_elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - last_input_time_).count();
     auto output_elapsed = std::chrono::duration_cast<std::chrono::milliseconds>(now - last_output_time_).count();
@@ -699,6 +722,12 @@ void AudioService::CheckAndUpdateAudioPowerState() {
 
 void AudioService::SetModelsList(srmodel_list_t* models_list) {
     models_list_ = models_list;
+
+    // If the audio codec has built-in wake word (e.g. VB6824), skip AFE/Esp wake word
+    if (codec_ != nullptr && codec_->HasBuiltInWakeWord()) {
+        wake_word_ = nullptr;
+        return;
+    }
 
 #if CONFIG_IDF_TARGET_ESP32S3 || CONFIG_IDF_TARGET_ESP32P4
     if (esp_srmodel_filter(models_list_, ESP_MN_PREFIX, NULL) != nullptr) {

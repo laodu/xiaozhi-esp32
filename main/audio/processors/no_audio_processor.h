@@ -10,8 +10,8 @@
 
 class NoAudioProcessor : public AudioProcessor {
 public:
-    NoAudioProcessor() = default;
-    ~NoAudioProcessor() = default;
+    NoAudioProcessor();
+    ~NoAudioProcessor();
 
     void Initialize(AudioCodec* codec, int frame_duration_ms, srmodel_list_t* models_list) override;
     void Feed(std::vector<int16_t>&& data) override;

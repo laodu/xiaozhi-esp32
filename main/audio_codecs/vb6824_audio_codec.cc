@@ -132,6 +132,7 @@ VbAduioCodec::VbAduioCodec(gpio_num_t tx, gpio_num_t rx) {
     input_sample_rate_ = VB_RECO_SAMPLE_RATE;
     output_sample_rate_ = VB_RECO_SAMPLE_RATE;
 
+    ESP_LOGI(TAG, "VB6824 UART init tx=%d rx=%d", tx, rx);
     vb6824_init(tx, rx);
 
     vb6824_register_voice_command_cb([](char *command, uint16_t len, void *arg){
@@ -195,7 +196,28 @@ void VbAduioCodec::EnableOutput(bool enable) {
 }
 
 int VbAduioCodec::Read(int16_t* dest, int samples) {
+    static int total_calls = 0;
+    total_calls++;
+    if (total_calls == 1) {
+        ESP_LOGI(TAG, "Read() first call, samples=%d", samples);
+    }
+    int64_t start_us = esp_timer_get_time();
     int read_len = vb6824_audio_read((uint8_t *)dest, 2 * samples);
+    int64_t elapsed_us = esp_timer_get_time() - start_us;
+    static int read_zero_count = 0;
+    static int read_ok_count = 0;
+    if (read_len > 0) {
+        read_ok_count++;
+        if (read_zero_count > 0) {
+            ESP_LOGI(TAG, "Read resumed after %d empty reads", read_zero_count);
+            read_zero_count = 0;
+        }
+    } else {
+        read_zero_count++;
+    }
+    if (total_calls <= 5 || total_calls % 100 == 0) {
+        ESP_LOGI(TAG, "Read stats: total=%d ok=%d zero=%d last_len=%d elapsed=%lld us", total_calls, read_ok_count, read_zero_count, read_len, elapsed_us);
+    }
     return read_len / 2;
 }
 

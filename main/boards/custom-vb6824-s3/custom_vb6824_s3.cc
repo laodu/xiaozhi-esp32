@@ -124,14 +124,19 @@ private:
 public:
     CustomVb6824S3Board() :
         boot_button_(BOOT_BUTTON_GPIO),
-        audio_codec_(CODEC_TX_GPIO, CODEC_RX_GPIO) {
-        InitializeSpi();
-        InitializeLcdDisplay();
+        display_(nullptr),
+        camera_(nullptr),
+        audio_codec_(CODEC_RX_GPIO, CODEC_TX_GPIO) {
+        // Enable VB6824 power/reset control (GPIO 9 must be high)
+        gpio_set_pull_mode(SLEEP_GOIO, GPIO_PULLUP_ONLY);
+        gpio_set_direction(SLEEP_GOIO, GPIO_MODE_OUTPUT);
+        gpio_set_level(SLEEP_GOIO, 1);
+
+        // Minimal test: skip SPI/LCD/Camera to keep UART log stable on COM5 (CH340)
+        // InitializeSpi();
+        // InitializeLcdDisplay();
         InitializeButtons();
-        InitializeCamera();
-        if (DISPLAY_BACKLIGHT_PIN != GPIO_NUM_NC) {
-            GetBacklight()->RestoreBrightness();
-        }
+        // InitializeCamera();
 
         audio_codec_.OnWakeUp([this](const std::string& command) {
             ESP_LOGI(TAG, "VB6824 wake up: %s", command.c_str());
@@ -151,19 +156,16 @@ public:
     }
 
     virtual Display* GetDisplay() override {
-        return display_;
+        static NoDisplay no_display;
+        return &no_display;
     }
 
     virtual Backlight* GetBacklight() override {
-        if (DISPLAY_BACKLIGHT_PIN != GPIO_NUM_NC) {
-            static PwmBacklight backlight(DISPLAY_BACKLIGHT_PIN, DISPLAY_BACKLIGHT_OUTPUT_INVERT);
-            return &backlight;
-        }
         return nullptr;
     }
 
     virtual Camera* GetCamera() override {
-        return camera_;
+        return nullptr;  // camera_;
     }
 };
 

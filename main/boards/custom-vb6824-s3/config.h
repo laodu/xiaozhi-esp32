@@ -10,16 +10,18 @@
 // ============================================================
 
 // VB6824 AI Voice Chip UART interface
-// Reference board (mayi-s3-lcd) uses GPIO 17/18.
-// Verify which ESP32-S3 pins are actually connected to VB6824 TX/RX.
-#define CODEC_TX_GPIO           GPIO_NUM_18
-#define CODEC_RX_GPIO           GPIO_NUM_17
+// Matched to doit-esp32s3-eye-6824 reference design.
+#define CODEC_TX_GPIO           GPIO_NUM_17
+#define CODEC_RX_GPIO           GPIO_NUM_18
+
+// VB6824 power/enable control (must be high for module to start)
+#define SLEEP_GOIO              GPIO_NUM_9
 
 // Boot button (almost always GPIO 0 on ESP32 boards)
 #define BOOT_BUTTON_GPIO        GPIO_NUM_0
 
-// On-board LED (commonly GPIO 48 on S3 modules, but verify)
-#define BUILTIN_LED_GPIO        GPIO_NUM_48
+// On-board LED
+#define BUILTIN_LED_GPIO        GPIO_NUM_7
 
 // Audio sample rates (VB6824 typically uses 16kHz)
 #define AUDIO_INPUT_SAMPLE_RATE  16000
@@ -38,7 +40,6 @@
 #define DISPLAY_RST_PIN         GPIO_NUM_21
 #define DISPLAY_CS_PIN          GPIO_NUM_45
 
-#ifdef CONFIG_LCD_GC9A01_240X240
 #define LCD_TYPE_GC9A01_SERIAL
 #define DISPLAY_WIDTH   240
 #define DISPLAY_HEIGHT  240
@@ -51,7 +52,6 @@
 #define DISPLAY_OFFSET_Y  0
 #define DISPLAY_BACKLIGHT_OUTPUT_INVERT false
 #define DISPLAY_SPI_MODE 0
-#endif
 
 // ============================================================
 // Camera: OV3660 (XCP2068-3660)
